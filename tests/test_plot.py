@@ -78,7 +78,7 @@ class TestPlotContext(unittest.TestCase):
         self.assertAlmostEqual(nd.res_dist, 140.0, delta=0.5)        # rectangle perimeter
         self.assertEqual(read_resume(out)["res_dist_mm"][:3], "140")
         downs = [l for l in be.lines if l.startswith("G1") and "F" in l]
-        self.assertTrue(any(l.endswith("F1000") or l.endswith("F750") for l in downs))
+        self.assertTrue(any(l.endswith("F1500") for l in downs))         # +S30 -> 30 % of 5000
         self.assertIn("M3 S900", be.lines)                           # +H10 -> S900
         # resume: draws only the circle
         nd2 = NextDraw()

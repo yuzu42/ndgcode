@@ -403,7 +403,7 @@ homing_strategy = "manual"  # "manual" | "switches"
 pull_off_mm = 5             # off both stops after manual homing (edge friction)
 park_on_disconnect = True
 sleep_on_disconnect = True  # $SLP after parking ($1=255 keeps motors on otherwise)
-feed_cap_mm_min = 1000      # PROVISIONAL hard cap until the motion fault is solved
+feed_cap_mm_min = 5000      # = $110; smooth up to the GRBL max rate on 2026-12-01
 pen_height_map = None       # optional XY → S offset grid (bed not flat), see §5
 # pen (calibrated 2026-11-25)
 s_full_down = 1000          # pen_pos 0 %
@@ -460,8 +460,13 @@ stream_mode = "count"       # "count" | "simple"
    pin and GND, which is out of scope. Other offsets (`$#`) are all zero, and
    no startup lines (`$N`) are stored.
 
-9. **Motion fault (hardware):** periodic jerking and stalls on long X runs,
-   felt on the right motor (§1). Next machine session:
+9. **Motion fault (hardware): not reproduced on 2026-12-01.** Long X runs
+   at Y = 50 were smooth, and requested feeds up to 5500 mm/min (clamped by
+   GRBL to `$110` = 5000) showed no issues; a circle speed sweep (20–100 %) drew cleanly at full
+   speed. So `feed_cap_mm_min` = 5000.
+   Most likely the earlier runs at Y = −5 rubbed on the back edge. If it
+   comes back: periodic jerking and stalls on long X runs, felt on the
+   right motor (§1). Diagnostic plan:
    - **Where:** run the same long X move at Y = −50 and Y = −150. If it's
      smooth there, the cause is position-dependent (back edge, gantry).
    - **Period:** mark the motor pulleys and check whether the jerks repeat
@@ -508,7 +513,8 @@ Decisions made during implementation:
 
 - `pen_pos_up` defaults to 45 % (S550), because S700 dragged on the low
   part of the bed.
-- A provisional hard speed cap of 1000 mm/min (`feed_cap_mm_min`).
+- A hard speed cap (`feed_cap_mm_min`), provisionally 1000 mm/min, raised to
+  5000 (= `$110`) after the 2026-12-01 machine session.
 - Pen-up moves use `G1` at `speed_penup`, so the cap applies to them too.
 - `options.port` also accepts `file:`, `null:`, `fake:`, a nickname, or a
   backend object.

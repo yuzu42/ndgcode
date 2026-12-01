@@ -28,9 +28,12 @@ both stops. Put paper on the bed before any step that draws.
 - [ ] `pen cycle` a few times: the down/up timing looks clean (150 ms pause).
       If line starts blot or the pen bounces, raise `servo_settle_ms`.
 
-## 4. Motion fault (open from 2026-11-26)
+## 4. Motion fault (resolved 2026-12-01)
 
 Long X runs jerked periodically on the right motor, even at `F1500`.
+**2026-12-01: not reproduced.** Smooth at Y = 50, and lines and circles drew
+cleanly up to the GRBL max rate (5000 mm/min), so `feed_cap_mm_min` is now 5000. Use the steps below only
+if the fault comes back.
 
 - [ ] `goto 0 50`, then `speed 20` and `line 290 50` (Y = 50 mm, away from
       the back edge): smooth or jerky?

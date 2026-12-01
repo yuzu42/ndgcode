@@ -21,7 +21,7 @@ travel_y_mm = 251.0       # PROVISIONAL (vendor range 256 minus pull-off)
 flip_y = True             # GRBL +Y points away from the operator
 pull_off_mm = 5.0         # after pushing the carriage into the Home corner
 max_feed_mm_min = 5000.0  # $110/$111
-feed_cap_mm_min = 1000.0  # PROVISIONAL safety cap
+feed_cap_mm_min = 5000.0  # hard cap; GRBL clamps at $110/$111 anyway
 max_accel_mm_s2 = 400.0   # accel = 100 %
 servo_settle_ms = 150     # pause after every pen move (minimum measured: 100)
 s_full_down = 1000        # servo S at 0 % height

@@ -70,7 +70,7 @@ PARAMS = dict(
     port_vid=0x1A86,        # WCH (CH340/CH341) USB vendor id
     banner_timeout_s=5.0,
     max_feed_mm_min=5000.0,  # = $110/$111
-    feed_cap_mm_min=1000.0,  # PROVISIONAL hard cap until the motion fault is solved
+    feed_cap_mm_min=5000.0,  # = $110; smooth up to the GRBL max rate on 2026-12-01
     max_accel_mm_s2=400.0,   # accel=100 % ($120/$121)
     write_accel=True,        # write $120/$121 on connect/update only if changed
     junction_deviation_mm=0.1,  # $11, used by the time estimate

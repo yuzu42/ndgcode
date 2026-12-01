@@ -133,8 +133,8 @@ skipped otherwise.
   flash the laser firmware** onto a pen plotter.
 - `$1=255` (motors stay energized) is recommended, so the carriage can't be
   pushed out of position. ndgcode warns if it's not set.
-- The speed is capped at 1000 mm/min (`feed_cap_mm_min`) until the long-run
-  stalling seen on the test machine is resolved.
+- `feed_cap_mm_min` (default 5000 mm/min, the GRBL max rate) is a hard speed
+  cap. Lower it if your machine loses steps at high speed.
 
 ## License
 
