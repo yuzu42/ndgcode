@@ -35,6 +35,7 @@ class Settings:
                          float(p.max_accel_mm_s2))
         self.s_full_down = float(p.s_full_down)
         self.s_full_up = float(p.s_full_up)
+        self.s_engage = None if p.s_engage is None else float(p.s_engage)
         self.s_down = self.height_to_s(_pct(o.pen_pos_down, 0, 100, "pen_pos_down", warn))
         self.s_up = self.height_to_s(_pct(o.pen_pos_up, 0, 100, "pen_pos_up", warn))
         if _lift(self.s_down, self) >= _lift(float(p.s_contact), self):

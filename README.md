@@ -25,7 +25,7 @@ with its modes and utility commands, the variables and the `errors` object.
 [SPEC.md](SPEC.md) lists every item and how it maps.
 
 > **Status:** 0.1 development version. Everything is tested against a
-> simulated GRBL board (82 unit tests). Validation on the real machine is
+> simulated GRBL board (86 unit tests). Validation on the real machine is
 > still pending: see [docs/hardware-checklist.md](docs/hardware-checklist.md).
 > Values marked *provisional* (bed size, speed cap) are cautious
 > placeholders until they're measured.
@@ -131,8 +131,9 @@ skipped otherwise.
 
 - The vendor ships a laser firmware next to the writer firmware. **Never
   flash the laser firmware** onto a pen plotter.
-- `$1=255` (motors stay energized) is recommended, so the carriage can't be
-  pushed out of position. ndgcode warns if it's not set.
+- Motors stay energized while connected (`$1=255`), so the carriage can't be
+  pushed out of position. The VG-X4 firmware restores `$1=25` on every reset,
+  so ndgcode re-sends `$1=255` after each reset (`idle_hold = True`).
 - `feed_cap_mm_min` (default 5000 mm/min, the GRBL max rate) is a hard speed
   cap. Lower it if your machine loses steps at high speed.
 

@@ -44,14 +44,14 @@ class TestGolden(unittest.TestCase):
             "G21 G90 G17 G94",
             "M3 S550", "G4 P0.15",
             "G1 X5 Y-5 F500",          # pull-off
-            "G1 X15 Y-15 F3750",       # travel to (10, 10), speed_penup 75 %
+            "G1 X15 Y-15 F4500",       # travel to (10, 10), speed_penup 90 %
             "M3 S1000", "G4 P0.15",
-            "G1 X25 Y-15 F1250",       # speed_pendown 25 %
+            "G1 X25 Y-15",             # speed_pendown 90 %: same F, not repeated
             "G1 X25 Y-25",
             "G1 X15 Y-25",
             "G1 X15 Y-15",
             "M3 S550", "G4 P0.15",
-            "G1 X0 Y0 F3750",          # park in the Home corner
+            "G1 X0 Y0",                # park in the Home corner
             "M5",
         ])
         self.assertAlmostEqual(m.dist_down, 40)
@@ -62,7 +62,7 @@ class TestGolden(unittest.TestCase):
         m, be = make(pen_rate_lower=100)
         m.start(home=False)
         m.draw_path([(1, 1), (2, 1)])
-        self.assertIn("G1 X1 Y-1 F3750", be.lines)
+        self.assertIn("G1 X1 Y-1 F4500", be.lines)
 
 
 class TestPen(unittest.TestCase):

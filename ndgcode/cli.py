@@ -33,13 +33,13 @@ def _nd(args, units: int = 2):
     return nd
 
 
-def _backend(args):
+def _backend(args, after_reset=()):
     """Open a bare backend (no motion) for info/stream/check."""
     from .grbl import SerialBackend, candidate_ports
     from .fakegrbl import factory
     from .conf import PARAMS
     if getattr(args, "fake", False):
-        be = SerialBackend("fake", transport_factory=factory(), banner_timeout=1.0)
+        be = SerialBackend("fake", transport_factory=factory(), banner_timeout=1.0, after_reset=after_reset)
     else:
         port = args.port
         if port is None:
@@ -47,7 +47,7 @@ def _backend(args):
             if not ports:
                 raise SystemExit("no CH340 serial port found; is the plotter plugged in?")
             port = ports[0]
-        be = SerialBackend(port, PARAMS["baud"])
+        be = SerialBackend(port, PARAMS["baud"], after_reset=after_reset)
     be.open()
     return be
 
@@ -94,7 +94,8 @@ def cmd_info(args) -> int:
 
 def cmd_stream(args) -> int:
     from .stream import stream
-    be = _backend(args)
+    from .conf import PARAMS
+    be = _backend(args, after_reset=["$1=255"] if PARAMS["idle_hold"] else [])
     try:
         with open(args.file, encoding="ascii", errors="replace") as fh:
             secs = stream(be, fh, _progress)

@@ -5,7 +5,8 @@ Both routines talk to the user through ``ask``/``say`` callables (``input`` and
 
 Procedure (as worked out on the VG-X4, SPEC 1):
 the pen goes fully down (pen-down position), you insert it so the tip rests
-on the paper, then the pen is lifted in steps until you say it is off the
+on the paper, then the pen is lifted in steps, starting where the servo arm
+reaches the pen assembly (``s_engage``, S700), until you say it is off the
 paper. The pen-up value is that point plus a safety margin.
 """
 
@@ -23,14 +24,20 @@ def _yes(ans: str) -> bool:
 
 def find_lift_off(nd, ask: Callable[[str], str], say: Callable[[str], None],
                   start: Optional[float] = None, step: float = 50) -> Optional[float]:
-    """Lift from ``start`` (pen-down S) in steps; return the first S that is off the paper."""
+    """Lift in steps; return the first S that is off the paper.
+
+    The first S tried is one step above ``start`` (default: the pen-down S),
+    or ``s_engage`` if that is higher: below it the servo arm does not touch
+    the pen assembly yet, so the pen cannot move.
+    """
     m = nd.machine
     st = m.st
-    s = st.s_down if start is None else start
     direction = 1 if st.s_full_up > st.s_full_down else -1
+    s = (st.s_down if start is None else start) + direction * step
+    if st.s_engage is not None and (st.s_engage - s) * direction > 0:
+        s = st.s_engage
     limit = st.s_full_up
     while True:
-        s = s + direction * step
         if (direction < 0 and s < limit) or (direction > 0 and s > limit):
             say("Reached the top of the servo range without leaving the paper.")
             return None
@@ -41,6 +48,7 @@ def find_lift_off(nd, ask: Callable[[str], str], say: Callable[[str], None],
             return None
         if not _yes(ans):
             return s
+        s += direction * step
 
 
 def calibrate_pen(nd, ask: Callable[[str], str] = input, say: Callable[[str], None] = print,

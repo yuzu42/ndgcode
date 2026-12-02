@@ -9,22 +9,29 @@ both stops. Put paper on the bed before any step that draws.
 
 ## 1. Connection and identity (no motion)
 
-- [ ] `python -m ndgcode ports`: the plotter's port is listed, and no
+- [x] `python -m ndgcode ports`: the plotter's port is listed, and no
       other device is.
-- [ ] `python -m ndgcode info`: banner `VigoWriter 1.1f`, `$1=255`, `$32=0`.
+- [x] `python -m ndgcode info`: banner `VigoWriter 1.1f`, `$32=0`, status MPos `0,0`.
+      (`info` shows the raw `$1=25`: the firmware restores it on every reset,
+      and `connect()` re-sends `$1=255`.) **Done 2026-12-02.**
 
 ## 2. Connect, pull-off, park
 
-- [ ] `shell`: on connect the pen moves to pen-up, then the carriage moves
-      5 mm right and 5 mm toward you.
+- [x] `shell`: on connect the pen moves to pen-up, then the carriage moves
+      5 mm right and 5 mm toward you. The motors hold while connected.
+      **Done 2026-12-02.**
 - [ ] `status`: MPos `5.000,-5.000`. The position shows `(0.0, 0.0)`.
 - [ ] `quit`: the pen goes up, the carriage returns into the corner, the
       motors release (`$SLP`).
 
 ## 3. Pen
 
-- [ ] `calibrate pen`: insert the pen at `S1000`, step up, confirm the
+- [ ] `calibrate pen`: insert the pen at `S1000`, step up (the sweep starts
+      at `S700`, where the servo arm reaches the pen assembly), confirm the
       lift-off point. Record the `pen_pos_up` it suggests.
+      **2026-12-02 at (120, 300):** lift-off `S600`, suggested `pen_pos_up` 40.
+      Near the X rail the tip then stayed ≈ 5 mm above the paper → step 6
+      first.
 - [ ] `pen cycle` a few times: the down/up timing looks clean (150 ms pause).
       If line starts blot or the pen bounces, raise `servo_settle_ms`.
 
@@ -56,7 +63,18 @@ if the fault comes back.
       minus a 5 mm margin as `travel_x_mm` / `travel_y_mm`. The vendor
       default is 310 × 256 mm.
 
-## 6. Bed flatness
+## 6. Bed flatness / gantry sag
+
+The paper gets ≈ 5 mm closer to the pen from the X rail to y ≈ 300
+(2026-12-02). Work through this before the height map (SPEC §8 item 10):
+
+- [ ] Floating holder: insert the pen at `S1000` near the X rail, draw a line
+      along Y to the far end. Does the holder ride up freely, with an even line?
+      Then `calibrate pen` at the far end.
+- [ ] Gantry wheels: does the far end of the Y arm rock by hand? Tighten the
+      eccentric wheels.
+- [ ] Gap at the rail, middle and far end: linear (tilted rail → shim or
+      board) or mostly at the end (arm bends)?
 
 - [ ] `calibrate bed bed_map.json` (3×3 points, paper under all of them).
       Then set `pen_height_map = "bed_map.json"` in your config.

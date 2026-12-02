@@ -22,6 +22,7 @@ _WORD = re.compile(r"([A-Z])(-?\d*\.?\d+)")
 
 class FakeGrblSerial:
     def __init__(self, port: str = "fake", baud: int = 115200, reset_on_open: bool = True,
+                 has_dtr: bool = True, mpos=(0.0, 0.0, 0.0),
                  rx_size: int = 128, lines_per_read: int = 4,
                  settings: Optional[Dict[int, str]] = None, name: str = ""):
         self.port = port
@@ -40,12 +41,36 @@ class FakeGrblSerial:
         self.hold = False
         self.fail_next_write: Optional[Exception] = None
         self._reset_state()
+        self.mpos = list(mpos)
+        self._dtr = True
+        self.has_dtr = has_dtr
         if reset_on_open:
-            self.out += BANNER
+            self._hard_reset()
+
+    def _hard_reset(self):
+        self.rx.clear()
+        self._reset_state()
+        self.mpos = [0.0, 0.0, 0.0]
+        self.out += BANNER
+
+    @property
+    def dtr(self):
+        if not self.has_dtr:
+            raise AttributeError("dtr")
+        return self._dtr
+
+    @dtr.setter
+    def dtr(self, level):
+        if not self.has_dtr:
+            raise AttributeError("dtr")
+        if level and not self._dtr:      # asserting DTR pulls RESET low via the capacitor
+            with self._lock:
+                self._hard_reset()
+        self._dtr = bool(level)
 
     # ------------------------------------------------------------ state
     def _reset_state(self):
-        self.mpos = [0.0, 0.0, 0.0]
+        """Soft reset (Ctrl-X): like GRBL, the machine position is kept."""
         self.absolute = True
         self.state = "Idle"
         self.spindle = 0.0

@@ -41,10 +41,33 @@ class TestSerialBackend(unittest.TestCase):
         finally:
             be.close()
 
-    def test_soft_reset_when_no_banner_on_open(self):
-        be, fake = backend(fake={"reset_on_open": False})
+    def test_dtr_reset_when_no_banner_on_open(self):
+        # the port opened without a reset; the board still holds an old position
+        be, fake = backend(fake={"reset_on_open": False, "mpos": (5.0, -5.0, 0.0)})
+        try:
+            self.assertNotIn(b"\x18", fake.realtime_log)
+            self.assertEqual(be.status()["MPos"], (0.0, 0.0, 0.0))   # hardware reset cleared it
+        finally:
+            be.close()
+
+    def test_soft_reset_when_no_dtr(self):
+        be, fake = backend(fake={"reset_on_open": False, "has_dtr": False})
         try:
             self.assertIn(b"\x18", fake.realtime_log)
+        finally:
+            be.close()
+
+    def test_refuses_position_kept_by_soft_reset(self):
+        with self.assertRaises(errors.ConnectError) as cm:
+            backend(fake={"reset_on_open": False, "has_dtr": False, "mpos": (5.0, -5.0, 0.0)})
+        self.assertIn("did not hard-reset", str(cm.exception))
+
+    def test_after_reset_lines_on_open_and_soft_reset(self):
+        be, fake = backend(after_reset=["$1=255"])
+        try:
+            self.assertEqual(fake.lines.count("$1=255"), 1)
+            be.soft_reset()
+            self.assertEqual(fake.lines.count("$1=255"), 2)
         finally:
             be.close()
 

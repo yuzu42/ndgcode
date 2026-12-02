@@ -15,8 +15,8 @@ from __future__ import annotations
 OPTIONS = dict(
     # --- general (plot + interactive) -------------------------------------
     handling=1,             # 1 technical, 2 handwriting, 3 sketching, 4 constant speed
-    speed_pendown=25,       # % of max_feed_mm_min
-    speed_penup=75,         # % of max_feed_mm_min
+    speed_pendown=90,       # % of max_feed_mm_min (4500 mm/min)
+    speed_penup=90,         # % of max_feed_mm_min (4500 mm/min)
     accel=75,               # % of max_accel_mm_s2
     pen_pos_down=0,         # % height; 0 -> S1000 (pen is inserted at this position)
     pen_pos_up=45,          # % height; 45 -> S550 (S700 dragged on the low part of the bed)
@@ -72,6 +72,7 @@ PARAMS = dict(
     max_feed_mm_min=5000.0,  # = $110/$111
     feed_cap_mm_min=5000.0,  # = $110; smooth up to the GRBL max rate on 2026-12-01
     max_accel_mm_s2=400.0,   # accel=100 % ($120/$121)
+    idle_hold=True,          # send $1=255 after every reset: the firmware restores $1=25 on reset
     write_accel=True,        # write $120/$121 on connect/update only if changed
     junction_deviation_mm=0.1,  # $11, used by the time estimate
     travel_x_mm=305.0,       # PROVISIONAL: vendor range 310 minus pull-off
@@ -89,7 +90,8 @@ PARAMS = dict(
     # pen servo (spindle PWM). S = s_full_down + (s_full_up - s_full_down) * h / 100
     s_full_down=1000,
     s_full_up=0,
-    s_contact=800,           # tip leaves the paper here (mid-bed); warn below this lift
+    s_engage=700,            # servo arm reaches the pen assembly here; lift sweeps start here
+    s_contact=600,           # tip leaves the paper here (at 120, 300; 2026-12-02); warn below this lift
     servo_settle_ms=150,     # measured minimum ~100 ms
     servo_sweep_ms=300,      # time for a full S0<->S1000 sweep (pen_rate emulation)
     pen_rate_jump=75,        # rates >= this jump straight to the target

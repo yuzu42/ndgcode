@@ -45,9 +45,9 @@ development machine uses Python 3.14, pyserial 3.5 and nextdraw 1.x.
 | Idle motor hold | `$1=25`: motors **release** 25 ms after idle, so the carriage can be pushed out of position | `$$` |
 | Direction invert | `$3=3` (X and Y inverted in firmware) | `$$` |
 | Spindle range | `$30=1000`, `$31=0`, laser mode `$32=0` | `$$` |
-| Reset on open | Opening the port resets the board (banner is printed again); MPos returns to 0,0,0 | observed |
+| Reset on open | Usually resets the board (banner, MPos 0,0,0), but **not always** (2026-12-02). A DTR pulse resets it reliably; Ctrl-X keeps MPos | observed |
 
-| Idle motor hold (now) | **`$1=255`** since 2026-11-25: motors stay energized | written, verified |
+| Idle motor hold (now) | `$1=255` is accepted, but the firmware **restores `$1=25` on every reset** (soft or hard, 2026-12-02) → the wrapper re-sends `$1=255` after each reset (`params.idle_hold`) | verified |
 | Axes | GRBL **+X = operator's right** (same as NextDraw); GRBL **+Y = away from operator** (opposite) → `flip_y` | jog test |
 | Scale | X: 100 mm commanded ≈ 100.0 mm drawn. Y: 100 → 99.1 mm (within dot/ruler error; re-check with a 150 mm square) | dot test |
 | Limit switches | none visible | inspection |
@@ -55,7 +55,7 @@ development machine uses Python 3.14, pyserial 3.5 and nextdraw 1.x.
 | Reset on open | unavoidable in software (macOS re-enables `hupcl`; pyserial DTR/RTS low doesn't help) | tested |
 | Edge friction | Right at the back stop, X moves rub and stall. **5 mm pull-off** off the stop runs smoothly at `F2000` | tested |
 | **Motion fault (open)** | A 300 mm X run at `F1500` along Y = −5 jerked **periodically**. A jog at `F3000` lost ~160 of 300 mm (growling = stall). Short 50 mm moves at X ≈ 140–190 were smooth at `F2000`; single-motor diagonals were smooth up to ~1980 mm/min motor speed. The jerks are felt on the right motor. Unresolved, see §8. | tests |
-| Bed flatness | The tip leaves the paper at `S800` mid-bed but only at `S550`–`S600` about 90 mm toward the operator (`S550` ≈ 2 mm clearance there). **The bed is not flat**; the pen is firmly mounted. | pen test |
+| Bed flatness | The tip leaves the paper at `S800` mid-bed but only at `S550`–`S600` about 90 mm toward the operator (`S550` ≈ 2 mm clearance there). **The bed is not flat**; the pen is firmly mounted. **2026-12-02:** pen inserted at S1000 at (120, 300) lifts off at `S600`; moved back toward the X rail, the tip at S1000 stays **≈ 5 mm above the paper**. So the paper gets closer to the pen as Y extends: gantry sag, play in the gantry wheels, or a tilted X rail (open, §8 item 10). | pen test |
 
 ### Pen lift: servo on spindle PWM (verified step by step)
 
@@ -64,9 +64,10 @@ development machine uses Python 3.14, pyserial 3.5 and nextdraw 1.x.
 | `M5` (also the state after power-on or reset) | fully up, the rest position |
 | `M3 S100` | nearly up |
 | `M3 S500` | about halfway |
-| `M3 S700` | **pen up for travel (chosen default)** |
-| `M3 S800` | just barely off the paper |
-| `M3 S850` … `S950` | still touching |
+| `M3 S550` | **pen up for travel (default, `pen_pos_up` 45)** |
+| `M3 S600` | tip leaves the paper at (120, 300) (2026-12-02) |
+| `M3 S700` | the servo arm starts touching the pen assembly (2026-12-02); `s_engage` |
+| `M3 S700` … `S1000` | the arm does not touch the pen assembly, so the pen does not move. The earlier reading "S800 just barely off the paper" (2026-11-25) is superseded |
 | `M3 S1000` | fully down: **pen-down and pen-insertion position** |
 | `G0 Z…` | no effect on the pen |
 
@@ -217,11 +218,11 @@ Consequences:
 
 | Option | Default here | Status | Mapping |
 |---|---|---|---|
-| `speed_pendown` (1–100) | 25 | Full | F = % × `params.max_feed_mm_min` (5000) → 1250 mm/min |
-| `speed_penup` (1–100) | 75 | Full | Pen-up moves use `G1` with F = %, not `G0`, so this option applies → 3750 mm/min |
+| `speed_pendown` (1–100) | 90 | Full | F = % × `params.max_feed_mm_min` (5000) → 4500 mm/min (NextDraw default 25; the VG-X4 draws cleanly at 100 %) |
+| `speed_penup` (1–100) | 90 | Full | Pen-up moves use `G1` with F = %, not `G0`, so this option applies → 4500 mm/min |
 | `accel` (1–100) | 75 | Approx | % × `params.max_accel_mm_s2` (400) written to `$120/$121`. GRBL stores these permanently in EEPROM, so the wrapper writes only when the value changed. `params.write_accel=False` disables writing. |
 | `pen_pos_down` (0–100 %) | **0** | Full | S = 10 · (100 − h) → `S1000` |
-| `pen_pos_up` (0–100 %) | **30** | Full | → `S700` |
+| `pen_pos_up` (0–100 %) | **45** | Full | → `S550` (S700 is where the servo arm only starts touching the pen assembly) |
 | `pen_rate_lower` / `pen_rate_raise` | 50 / 75 | Approx | The servo jumps straight to its target. Rates below 100 are emulated by stepping S in increments with short dwells. Rates ≥ about 75 jump directly. |
 | `handling` (1–4) | 1 | Approx | Presets that scale feeds, accel and `$11` junction deviation. Mode 4 (constant speed) uses maximum accel; GRBL cannot turn acceleration off. |
 | `model` | — | N/A | Only one machine. Bounds come from params (§3). |
@@ -235,7 +236,7 @@ Consequences:
 > **S600 does not touch the paper**, so the defaults are changed to 30/0.
 > Scripts that set NextDraw-tuned pen heights explicitly would draw nothing;
 > the wrapper warns if `pen_pos_down` maps to an S value below
-> `params.s_contact` (800).
+> `params.s_contact` (600, measured 2026-12-02).
 
 ### 4.4 Plot-context modes (`options.mode`)
 
@@ -358,19 +359,19 @@ CLI (`python -m ndgcode …`):
 ```gcode
 ; connect
 G21 G90 G17 G94          ; mm, absolute, XY plane, units/min
-M3 S700                  ; pen up (pen_pos_up=30)
+M3 S550                  ; pen up (pen_pos_up=45)
 G4 P0.15                 ; servo pause (servo_settle_ms + pen_delay_up)
 ; draw_path
-G1 X20 Y20 F3750         ; pen-up travel (speed_penup 75 %)
+G1 X20 Y20 F4500         ; pen-up travel (speed_penup 90 %)
 M3 S1000                 ; pen down (pen_pos_down=0)
 G4 P0.15
-G1 X60 Y20 F1250         ; pen-down (speed_pendown 25 %)
+G1 X60 Y20               ; pen-down (speed_pendown 90 %, same F)
 G1 X60 Y60
 ...
-M3 S700
+M3 S550
 G4 P0.15
 ; disconnect
-G1 X0 Y0 F3750           ; park (park_on_disconnect)
+G1 X0 Y0                 ; park (park_on_disconnect)
 M5                       ; rest = fully up
 ```
 
@@ -408,15 +409,16 @@ pen_height_map = None       # optional XY → S offset grid (bed not flat), see 
 # pen (calibrated 2026-11-25)
 s_full_down = 1000          # pen_pos 0 %
 s_full_up = 0               # pen_pos 100 %
-s_contact = 800             # tip leaves paper here; warn if pen_pos_down maps above this height
+s_contact = 600             # tip leaves paper here (measured 2026-12-02); warn if pen_pos_down maps above it
+s_engage = 700              # servo arm reaches the pen assembly (2026-12-02); calibration sweeps start here
 pen_pos_down = 0            # → S1000
 pen_pos_up = 45             # → S550; S700 (30 %) dragged on the low part of the bed
 servo_settle_ms = 150       # measured minimum 100
 pen_delay_down = 0
 pen_delay_up = 0
-# NextDraw-compatible defaults
-speed_pendown = 25
-speed_penup = 75
+# speeds: 90 % of the max rate (NextDraw: 25 / 75)
+speed_pendown = 90
+speed_penup = 90
 accel = 75
 units = 0                   # inches, as in NextDraw
 auto_clip_lift = True
@@ -428,12 +430,16 @@ stream_mode = "count"       # "count" | "simple"
 
 ## 8. Open questions / measurements
 
-1. **Frame resolved** (`flip_y`). **Bed size still open:** a measurement
-   attempt was blocked by the motion fault (item 9).
+1. **Frame resolved** (`flip_y`). **Bed size still open.** On 2026-12-02 the
+   carriage reached (120, 300), so Y travel is larger than the vendor's
+   256 mm (`travel_y_mm` = 251 is too small). Measure it (checklist step 5).
 2. ~~Limit switches~~ **resolved: none visible.** Default `homing_strategy =
    "manual"`. The `"switches"` strategy stays in the spec for a future
    hardware upgrade but has low priority.
-3. ~~`$1`~~ **resolved:** set to **`$1=255`** on 2026-11-25 (approved).
+3. ~~`$1`~~ **resolved:** `$1=255` (approved 2026-11-25). The VigoWriter
+   firmware restores `$1=25` on every reset (found 2026-12-02), so the
+   backend re-sends `$1=255` after each reset it causes (open, soft reset;
+   `params.idle_hold = True`). `info` shows the raw board value (25).
    Motors stay energized while connected. `disconnect()` ends with `$SLP`
    (motors off) after parking.
    - **Decision:** Home corner = far left, as in NextDraw (§3).
@@ -455,6 +461,12 @@ stream_mode = "count"       # "count" | "simple"
    - "connect = carriage is at Home" is the rule, and `park_on_disconnect`
      matters;
    - one script should keep one connection.
+
+   **2026-12-02:** the reset on open no longer happens every time (no
+   banner; MPos kept from an earlier session). A soft reset (Ctrl-X) keeps
+   MPos, so `open()` now waits up to 2.5 s for the banner, then pulses DTR
+   (a hardware reset, verified), and uses Ctrl-X only as a last resort;
+   if MPos is not 0,0 after that, it refuses to connect.
 
    The only way out would be hardware: a capacitor between the board's RESET
    pin and GND, which is out of scope. Other offsets (`$#`) are all zero, and
@@ -478,8 +490,22 @@ stream_mode = "count"       # "count" | "simple"
      if it stays, it's the motor, belt or mechanics.
    - **Speed:** a sweep with return-to-dot tests, to set `feed_cap_mm_min`
      and possibly a lower acceleration (`$120/$121`).
-10. **Bed flatness map:** touch point at a 3×3 grid (feeds
-    `pen_height_map`), once the motion is reliable.
+10. **Bed flatness / gantry sag (open, 2026-12-02).** Pen inserted at S1000
+    at (120, 300), lift-off `S600`. Near the X rail the tip at S1000 is
+    ≈ 5 mm above the paper. The servo arm only touches the pen assembly from
+    S700 upward, so the servo cannot push the pen lower; a height map can
+    only adapt the pen-up height. Plan, in order:
+    - **Floating holder test:** insert the pen where the gap is largest (near
+      the X rail) and draw a line along Y to the far end. If the holder rides
+      up freely, the pen draws everywhere; then calibrate the lift at the far
+      end, where the paper is closest to the pen.
+    - **Gantry wheels:** check for play at the far end of the Y arm (rocks by
+      hand?) and tighten the eccentric wheels.
+    - **Gap vs. Y:** measure at the rail, middle and far end. A linear gap
+      means a tilted X rail (shim it or mount the plotter on a board); a gap
+      that grows mostly at the end means the arm bends.
+    - **Height map** (`calibrate bed`, 3×3) last, to lower the pen-up height
+      where there is more clearance.
 11. ~~Vendor Windows software~~ **resolved** (2026-11-26, read as data,
     nothing run). Package `VigoWriter_v2.2_for_writer_control/`:
     - **Firmware:** `VigoWriterFirmware_Write_v2.01.hex` reports exactly what
@@ -505,7 +531,7 @@ stream_mode = "count"       # "count" | "simple"
 ## 9. Milestones
 
 **Status 2026-11-26:** M0–M5 are implemented and tested against the
-simulated board (82 unit tests). What's still open needs the machine: the
+simulated board (86 unit tests). What's still open needs the machine: the
 "Done when" checks marked *(hw)* below, the measurements in §8, and
 [docs/hardware-checklist.md](docs/hardware-checklist.md).
 
@@ -513,6 +539,12 @@ Decisions made during implementation:
 
 - `pen_pos_up` defaults to 45 % (S550), because S700 dragged on the low
   part of the bed.
+- Speeds default to 90 % (`speed_pendown`, `speed_penup` → 4500 mm/min,
+  2026-12-02), since the machine draws cleanly at 100 %.
+- Calibration sweeps start at `s_engage` (S700), where the servo arm
+  reaches the pen assembly.
+- `open()` forces a hardware reset (DTR pulse) when the port opens without
+  one, and re-sends `$1=255` after every reset (2026-12-02).
 - A hard speed cap (`feed_cap_mm_min`), provisionally 1000 mm/min, raised to
   5000 (= `$110`) after the 2026-12-01 machine session.
 - Pen-up moves use `G1` at `speed_penup`, so the cap applies to them too.

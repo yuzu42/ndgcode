@@ -40,31 +40,40 @@ class Scripted:
 class TestCalibration(unittest.TestCase):
     def test_pen(self):
         nd = connected()
-        # Enter (pen inserted), touching at 950/900/850, off at 800, then OK
+        # Enter (pen inserted), touching at 700/650 (sweep starts at s_engage), off at 600, then OK
+        ask = Scripted(["", "y", "y", "n", ""])
+        pct = calibrate_pen(nd, ask=ask, say=lambda m: None)
+        self.assertEqual(pct, 50.0)                  # 600 + 100 margin -> S500
+        self.assertEqual(nd.options.pen_pos_up, 50.0)
+        self.assertEqual(nd.machine.st.s_up, 500)
+        self.assertIn("M3 S700", nd.backend.lines)
+        self.assertNotIn("M3 S950", nd.backend.lines)  # no steps before the arm engages
+
+    def test_pen_without_engage(self):
+        nd = connected(s_engage=None)
+        # sweep starts one step above pen-down: touching at 950/900/850, off at 800
         ask = Scripted(["", "y", "y", "y", "n", ""])
         pct = calibrate_pen(nd, ask=ask, say=lambda m: None)
         self.assertEqual(pct, 30.0)                  # 800 + 100 margin -> S700
-        self.assertEqual(nd.options.pen_pos_up, 30.0)
-        self.assertEqual(nd.machine.st.s_up, 700)
-        self.assertIn("M3 S800", nd.backend.lines)
+        self.assertIn("M3 S950", nd.backend.lines)
 
     def test_pen_adjust(self):
         nd = connected()
-        ask = Scripted(["", "n", "+", "+", ""])     # off at 950 -> 850, then +50 -> 800
+        ask = Scripted(["", "n", "+", "+", ""])     # off at 700 -> 600, then +50 -> 550
         pct = calibrate_pen(nd, ask=ask, say=lambda m: None)
-        self.assertEqual(nd.machine.st.s_up, 800)
-        self.assertEqual(pct, 20.0)
+        self.assertEqual(nd.machine.st.s_up, 550)
+        self.assertEqual(pct, 45.0)
 
     def test_bed(self):
         nd = connected(travel_x_mm=200, travel_y_mm=100)
-        # 2x2 grid: off at 950, 900, 850, 800 -> s_up 850, 800, 750, 700
+        # 2x2 grid: off at 700, 650, 600, 550 -> s_up 600, 550, 500, 450
         ask = Scripted(["n", "y", "n", "y", "y", "n", "y", "y", "y", "n"])
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "bed.json")
             hm = calibrate_bed(nd, ask=ask, say=lambda m: None, nx=2, ny=2, save_to=path)
             with open(path) as fh:
                 saved = json.load(fh)
-        self.assertEqual(hm.s, [[850, 800], [750, 700]])
+        self.assertEqual(hm.s, [[600, 550], [500, 450]])
         self.assertEqual(saved["xs"], [10.0, 190.0])
         self.assertIsNotNone(nd.machine.st.height_map)
 

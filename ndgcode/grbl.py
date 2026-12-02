@@ -15,7 +15,7 @@ import collections
 import re
 import threading
 import time
-from typing import Callable, Deque, Dict, List, Optional
+from typing import Callable, Deque, Dict, List, Optional, Sequence
 
 from . import errors
 from .backends import Backend
@@ -81,8 +81,12 @@ class SerialBackend(Backend):
     def __init__(self, port: str, baud: int = 115200,
                  transport_factory: Optional[Callable] = None,
                  rx_buffer: int = 127, mode: str = "count",
-                 banner_timeout: float = 5.0, log: Optional[Callable[[str, str], None]] = None):
+                 banner_timeout: float = 5.0, log: Optional[Callable[[str, str], None]] = None,
+                 after_reset: Sequence[str] = ()):
         super().__init__()
+        #: lines sent after every reset this backend causes (open, soft_reset);
+        #: for settings the firmware restores on reset, e.g. ``$1=255``
+        self.after_reset = list(after_reset)
         self.port = port
         self.baud = baud
         self._factory = transport_factory or _default_transport
@@ -121,19 +125,47 @@ class SerialBackend(Backend):
         self._stop = False
         self._reader = threading.Thread(target=self._read_loop, name="ndgcode-grbl-reader", daemon=True)
         self._reader.start()
-        # Opening the port resets the board (DTR); wait for its banner. If the
-        # board did not reset (other OS / adapters), request a soft reset.
-        if not self._wait_banner(0, self.banner_timeout):
+        # Opening the port usually resets the board (DTR edge), but not always
+        # (seen on macOS 2026-12-02). Only a hardware reset clears the machine
+        # position; a soft reset (Ctrl-X) keeps it. So: wait for the boot
+        # banner, else pulse DTR, and use Ctrl-X only as a last resort.
+        soft = False
+        if not self._wait_banner(0, min(self.banner_timeout, 2.5)):
             self._expect_reset = True
-            self.realtime(RT_RESET)
-            if not self._wait_banner(0, self.banner_timeout):
-                self.close()
-                raise errors.ConnectError(f"no GRBL banner from {self.port}")
+            if not (self._pulse_dtr() and self._wait_banner(0, self.banner_timeout)):
+                soft = True
+                self.realtime(RT_RESET)
+                if not self._wait_banner(0, self.banner_timeout):
+                    self.close()
+                    raise errors.ConnectError(f"no GRBL banner from {self.port}")
         self._expect_reset = False
         try:
             self._read_build_info()
         except errors.NdGcodeError:
             pass
+        if soft:
+            st = self.status() or {}
+            mpos = st.get("MPos", (0.0, 0.0, 0.0))
+            if any(abs(v) > 1e-6 for v in mpos[:2]):
+                self.close()
+                raise errors.ConnectError(
+                    f"the board did not hard-reset and still reports MPos {mpos[0]:g},{mpos[1]:g}; "
+                    "the Home-corner assumption would be off. Unplug and replug USB, then connect again.")
+        self._send_after_reset()
+
+    def _send_after_reset(self) -> None:
+        for line in self.after_reset:
+            self.query(line)
+
+    def _pulse_dtr(self) -> bool:
+        """Hardware reset through the auto-reset circuit. False if the transport has no DTR."""
+        t = self._t
+        if not hasattr(t, "dtr"):
+            return False
+        for level in (False, True, False):
+            t.dtr = level
+            time.sleep(0.1)
+        return True
 
     def _read_build_info(self) -> None:
         for line in self.query("$I"):
@@ -364,6 +396,7 @@ class SerialBackend(Backend):
                 raise errors.DisconnectError("no banner after soft reset")
         finally:
             self._expect_reset = False
+        self._send_after_reset()
 
 
 # ---------------------------------------------------------------- discovery

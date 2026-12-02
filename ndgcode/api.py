@@ -20,6 +20,11 @@ from .options import Options, Params, load_config_file
 _NOT_APPLICABLE_OPTIONS = {"model": 8, "penlift": 1, "port_config": 0}
 
 
+def _after_reset(p) -> list:
+    """Lines to send after every reset (the VG-X4 firmware restores $1=25 on reset)."""
+    return ["$1=255"] if p.idle_hold else []
+
+
 class NextDraw:
     """Drop-in replacement for ``nextdraw.NextDraw`` on a GRBL plotter."""
 
@@ -133,7 +138,7 @@ class NextDraw:
         if isinstance(port, str) and port.startswith("fake:"):
             from .fakegrbl import factory
             return SerialBackend("fake", transport_factory=factory(), rx_buffer=p.rx_buffer_bytes,
-                                 mode=p.stream_mode, banner_timeout=1.0)
+                                 mode=p.stream_mode, banner_timeout=1.0, after_reset=_after_reset(p))
         if isinstance(port, str) and not port.startswith(("/", "COM", "\\\\", "socket:", "rfc2217:")):
             # a nickname (see write_name): probe the candidate ports for it
             from .grbl import probe
@@ -152,7 +157,7 @@ class NextDraw:
             if len(ports) > 1:
                 self._warn(f"several candidate ports {ports}; using {port} (set options.port)")
         return SerialBackend(str(port), p.baud, rx_buffer=p.rx_buffer_bytes, mode=p.stream_mode,
-                             banner_timeout=p.banner_timeout_s)
+                             banner_timeout=p.banner_timeout_s, after_reset=_after_reset(p))
 
     def _check_board(self) -> None:
         be = self.backend
@@ -167,7 +172,7 @@ class NextDraw:
             self._warn("GRBL laser mode is on ($32=1); the pen may not lift between moves")
         if s.get(1) not in (None, "255"):
             self._warn(f"motors release when idle ($1={s.get(1)}); the carriage can be pushed "
-                       "out of position (set $1=255)")
+                       "out of position (set params.idle_hold = True)")
         self._apply_accel(s)
 
     def _apply_accel(self, s=None) -> None:
