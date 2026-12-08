@@ -16,8 +16,8 @@ pen_rate_lower = 50       # < 75: lowered in steps (gentler touch-down)
 pen_rate_raise = 75
 
 # --- machine (VigoTec VG-X4, GRBL "VigoWriter 1.1f") -----------------------
-travel_x_mm = 305.0       # PROVISIONAL (vendor range 310 minus pull-off)
-travel_y_mm = 251.0       # PROVISIONAL (vendor range 256 minus pull-off)
+travel_x_mm = 305.0       # agreed bed 310 x 260 mm minus 5 mm pull-off
+travel_y_mm = 255.0       # agreed bed 310 x 260 mm minus 5 mm pull-off
 flip_y = True             # GRBL +Y points away from the operator
 pull_off_mm = 5.0         # after pushing the carriage into the Home corner
 max_feed_mm_min = 5000.0  # $110/$111

@@ -20,19 +20,19 @@ both stops. Put paper on the bed before any step that draws.
 - [x] `shell`: on connect the pen moves to pen-up, then the carriage moves
       5 mm right and 5 mm toward you. The motors hold while connected.
       **Done 2026-12-02.**
-- [ ] `status`: MPos `5.000,-5.000`. The position shows `(0.0, 0.0)`.
-- [ ] `quit`: the pen goes up, the carriage returns into the corner, the
+- [x] `status`: MPos `5.000,-5.000`. The position shows `(0.0, 0.0)`.
+- [x] `quit`: the pen goes up, the carriage returns into the corner, the
       motors release (`$SLP`).
 
 ## 3. Pen
 
-- [ ] `calibrate pen`: insert the pen at `S1000`, step up (the sweep starts
+- [x] `calibrate pen`: insert the pen at `S1000`, step up (the sweep starts
       at `S700`, where the servo arm reaches the pen assembly), confirm the
       lift-off point. Record the `pen_pos_up` it suggests.
       **2026-12-02 at (120, 300):** lift-off `S600`, suggested `pen_pos_up` 40.
       Near the X rail the tip then stayed ≈ 5 mm above the paper → step 6
       first.
-- [ ] `pen cycle` a few times: the down/up timing looks clean (150 ms pause).
+- [x] `pen cycle` a few times: the down/up timing looks clean (150 ms pause).
       If line starts blot or the pen bounces, raise `servo_settle_ms`.
 
 ## 4. Motion fault (resolved 2026-12-01)
@@ -58,10 +58,10 @@ if the fault comes back.
 
 ## 5. Bed size
 
-- [ ] Jog right in steps (`jog 50 0`, then smaller) until just before the
-      end of travel; `status` gives X. Same toward you for Y. Record both
-      minus a 5 mm margin as `travel_x_mm` / `travel_y_mm`. The vendor
-      default is 310 × 256 mm.
+- [x] **Agreed 2026-12-08: 310 × 260 mm** from the corner, so
+      `travel_x_mm` / `travel_y_mm` = 305 / 255 after the 5 mm pull-off.
+      `goto`, `line` and drawing are clipped there (`status` MPos tops out at
+      `310,-260`); `jog` is not clipped.
 
 ## 6. Bed flatness / gantry sag
 

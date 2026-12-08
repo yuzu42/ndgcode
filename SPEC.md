@@ -39,7 +39,7 @@ development machine uses Python 3.14, pyserial 3.5 and nextdraw 1.x.
 | Firmware | `VigoWriter 1.1f` = GRBL 1.1f fork, `[VER:1.1f.20170131:]` | `$I` |
 | Build options | `[OPT:VC,15,128]`: **CoreXY in firmware** (send plain Cartesian X/Y), variable spindle PWM, 15-block planner, 128-byte RX buffer | `$I` |
 | Homing / limits | `$22=0` homing off, `$21=0` hard limits off, `$20=0` soft limits off. Limit switches: unknown | `$$` |
-| Travel | `$130/$131=1000` is a firmware placeholder. **Real bed size: not measured yet** | `$$` |
+| Travel | `$130/$131=1000` is a firmware placeholder. **Bed size agreed 2026-12-08: 310 × 260 mm** from the corner (travel 305 × 255 after pull-off) | `$$` |
 | Max rate | `$110/$111=5000` mm/min (≈ 83 mm/s) | `$$` |
 | Acceleration | `$120/$121=400` mm/s² | `$$` |
 | Idle motor hold | `$1=25`: motors **release** 25 ms after idle, so the carriage can be pushed out of position | `$$` |
@@ -397,8 +397,8 @@ baud = 115200
 max_feed_mm_min = 5000      # = $110/$111
 max_accel_mm_s2 = 400       # = $120/$121 at accel=100
 write_accel = True          # write $120/$121 only on change
-travel_x_mm = 305           # PROVISIONAL: vendor range 310 − 5 mm pull-off; verify by measurement
-travel_y_mm = 251           # PROVISIONAL: vendor range 256 − 5 mm pull-off
+travel_x_mm = 305           # agreed bed 310 × 260 mm (from the corner) − 5 mm pull-off
+travel_y_mm = 255           # agreed bed 310 × 260 mm (from the corner) − 5 mm pull-off
 axis_map = dict(flip_x=False, flip_y=True, swap_xy=False)    # measured 2026-11-25
 homing_strategy = "manual"  # "manual" | "switches"
 pull_off_mm = 5             # off both stops after manual homing (edge friction)
@@ -430,9 +430,11 @@ stream_mode = "count"       # "count" | "simple"
 
 ## 8. Open questions / measurements
 
-1. **Frame resolved** (`flip_y`). **Bed size still open.** On 2026-12-02 the
-   carriage reached (120, 300), so Y travel is larger than the vendor's
-   256 mm (`travel_y_mm` = 251 is too small). Measure it (checklist step 5).
+1. **Frame resolved** (`flip_y`). ~~Bed size~~ **resolved 2026-12-08:** the
+   usable bed is agreed at 310 × 260 mm from the corner, so `travel_x_mm` /
+   `travel_y_mm` = 305 / 255 after the 5 mm pull-off. The carriage can
+   physically reach further in Y (y = 300 on 2026-12-02), but moves are
+   clipped to the agreed area.
 2. ~~Limit switches~~ **resolved: none visible.** Default `homing_strategy =
    "manual"`. The `"switches"` strategy stays in the spec for a future
    hardware upgrade but has low priority.
@@ -523,8 +525,8 @@ stream_mode = "count"       # "count" | "simple"
       Origin", "Back to Origin", `Set_Home_Auto`, origin-corner choice),
       which confirms our manual approach.
     - **Default bed size** (`setting_machine_range_max_x/y`, fallback in
-      code): **310 × 256 mm (X × Y)**. Used as the provisional travel
-      (minus pull-off) until it's measured.
+      code): **310 × 256 mm (X × Y)**. Superseded by the agreed bed size of
+      310 × 260 mm (§8 item 1).
     - Pen-height and speed defaults were not extracted (UI widget defaults;
       not needed, we calibrated our own).
 

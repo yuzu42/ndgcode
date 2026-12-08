@@ -27,8 +27,6 @@ with its modes and utility commands, the variables and the `errors` object.
 > **Status:** 0.1 development version. Everything is tested against a
 > simulated GRBL board (86 unit tests). Validation on the real machine is
 > still pending: see [docs/hardware-checklist.md](docs/hardware-checklist.md).
-> Values marked *provisional* (bed size, speed cap) are cautious
-> placeholders until they're measured.
 
 ## Install
 

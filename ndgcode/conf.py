@@ -6,8 +6,6 @@ meaning), with defaults adapted where the VG-X4 needs it (pen heights).
 parameters for the GRBL plotter. Both can be overridden from a config file
 with :meth:`ndgcode.NextDraw.load_config` (same format as ``nextdraw_conf.py``:
 plain Python assignments).
-
-Values marked PROVISIONAL are not measured yet; see SPEC.md section 8.
 """
 
 from __future__ import annotations
@@ -75,8 +73,8 @@ PARAMS = dict(
     idle_hold=True,          # send $1=255 after every reset: the firmware restores $1=25 on reset
     write_accel=True,        # write $120/$121 on connect/update only if changed
     junction_deviation_mm=0.1,  # $11, used by the time estimate
-    travel_x_mm=305.0,       # PROVISIONAL: vendor range 310 minus pull-off
-    travel_y_mm=251.0,       # PROVISIONAL: vendor range 256 minus pull-off
+    travel_x_mm=305.0,       # agreed bed 310 x 260 mm (from the corner) minus pull-off
+    travel_y_mm=255.0,       # agreed bed 310 x 260 mm (from the corner) minus pull-off
     flip_x=False,
     flip_y=True,             # measured: GRBL +Y points away from the operator
     swap_xy=False,
