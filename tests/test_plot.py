@@ -38,6 +38,13 @@ class TestPieces(unittest.TestCase):
         self.assertAlmostEqual(dot[0][1], 76.2)
         self.assertEqual(dot[0], dot[1])
 
+    def test_parse_plob_keeps_content_outside_layers(self):
+        plob = PLOB.replace('inkscape:label="__digest-root__"/>',
+                            'inkscape:label="__digest-root__"><polyline points="0,0 0,1"/></g>')
+        layers = parse_plob(plob)
+        self.assertEqual([l.label for l in layers], ["1 a +S30", "!2 b", ""])
+        self.assertAlmostEqual(layers[2].length, 25.4)
+
     def test_dist(self):
         self.assertAlmostEqual(parse_dist_mm(1), 25.4)
         self.assertAlmostEqual(parse_dist_mm("127mm"), 127)
@@ -97,6 +104,13 @@ class TestPlotContext(unittest.TestCase):
         nd.options.layer = 2
         self.run_quiet(nd)
         self.assertAlmostEqual(nd.distance_pendown * 1000, 2 * 3.14159 * 15, delta=1)
+
+    def test_svg_without_layers_plots(self):
+        flat = ('<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="50mm" viewBox="0 0 50 50">'
+                '<rect x="10" y="10" width="30" height="30" fill="none" stroke="black"/></svg>')
+        nd, be = self._nd(flat)
+        self.run_quiet(nd)
+        self.assertAlmostEqual(nd.distance_pendown * 1000, 120, delta=0.5)
 
     def test_preview_estimates_without_output(self):
         nd, be = self._nd()

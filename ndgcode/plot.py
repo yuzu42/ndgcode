@@ -88,8 +88,11 @@ def parse_plob(text: str) -> List[Layer]:
         if g.get(f"{{{NS_INK}}}groupmode") != "layer":
             continue
         label = g.get(f"{{{NS_INK}}}label") or ""
-        if label == "__digest-root__":
-            continue
+        # NextDraw collects everything outside an Inkscape layer here (already
+        # left out in layers mode): plot it as an unnamed layer, drop it if empty.
+        root = label == "__digest-root__"
+        if root:
+            label = ""
         strokes = []
         for pl in g.iter(f"{{{NS_SVG}}}polyline"):
             pts = []
@@ -98,6 +101,8 @@ def parse_plob(text: str) -> List[Layer]:
                 pts.append((float(x) * 25.4, float(y) * 25.4))
             if pts:
                 strokes.append(pts if len(pts) > 1 else [pts[0], pts[0]])
+        if root and not strokes:
+            continue
         layers.append(Layer(label, strokes))
     return layers
 
